@@ -1,0 +1,453 @@
+{
+ "contractVersion": "1.0.0",
+ "coordinateSystem": "Right-handed glTF 2.0, +Y up, +Z forward, 1 unit = 1 meter",
+ "baseCharacterHeightMeters": 1.786,
+ "maxBoneInfluencesPerVertex": 4,
+ "requiresNormalizedWeights": true,
+ "requiresMikkTSpaceTangentsForNormalMaps": true,
+ "axisAndScaleRules": {
+  "upAxis": "+Y",
+  "forwardAxis": "+Z",
+  "unit": "1 meter = 1 glTF unit",
+  "restPose": "T-Pose / A-Pose with feet resting strictly at Y = 0.000m",
+  "rootMotion": false
+ },
+ "coreJoints20": [
+  {
+   "name": "root",
+   "parent": null
+  },
+  {
+   "name": "hips",
+   "parent": "root"
+  },
+  {
+   "name": "spine",
+   "parent": "hips"
+  },
+  {
+   "name": "chest",
+   "parent": "spine"
+  },
+  {
+   "name": "neck",
+   "parent": "chest"
+  },
+  {
+   "name": "head",
+   "parent": "neck"
+  },
+  {
+   "name": "shoulder_l",
+   "parent": "chest"
+  },
+  {
+   "name": "upperarm_l",
+   "parent": "shoulder_l"
+  },
+  {
+   "name": "forearm_l",
+   "parent": "upperarm_l"
+  },
+  {
+   "name": "hand_l",
+   "parent": "forearm_l"
+  },
+  {
+   "name": "shoulder_r",
+   "parent": "chest"
+  },
+  {
+   "name": "upperarm_r",
+   "parent": "shoulder_r"
+  },
+  {
+   "name": "forearm_r",
+   "parent": "upperarm_r"
+  },
+  {
+   "name": "hand_r",
+   "parent": "forearm_r"
+  },
+  {
+   "name": "thigh_l",
+   "parent": "hips"
+  },
+  {
+   "name": "calf_l",
+   "parent": "thigh_l"
+  },
+  {
+   "name": "foot_l",
+   "parent": "calf_l"
+  },
+  {
+   "name": "thigh_r",
+   "parent": "hips"
+  },
+  {
+   "name": "calf_r",
+   "parent": "thigh_r"
+  },
+  {
+   "name": "foot_r",
+   "parent": "calf_r"
+  }
+ ],
+ "sockets12": [
+  {
+   "socketName": "socket_hair",
+   "parentBone": "head",
+   "position": [
+    0.0,
+    0.15,
+    0.0
+   ],
+   "rotation": [
+    0.0,
+    0.0,
+    0.0,
+    1.0
+   ],
+   "nodeType": "empty_node"
+  },
+  {
+   "socketName": "socket_headgear",
+   "parentBone": "head",
+   "position": [
+    0.0,
+    0.12,
+    0.0
+   ],
+   "rotation": [
+    0.0,
+    0.0,
+    0.0,
+    1.0
+   ],
+   "nodeType": "empty_node"
+  },
+  {
+   "socketName": "socket_chest",
+   "parentBone": "chest",
+   "position": [
+    0.0,
+    0.0,
+    0.1
+   ],
+   "rotation": [
+    0.0,
+    0.0,
+    0.0,
+    1.0
+   ],
+   "nodeType": "empty_node"
+  },
+  {
+   "socketName": "socket_weapon_r",
+   "parentBone": "hand_r",
+   "position": [
+    0.0,
+    -0.05,
+    0.0
+   ],
+   "rotation": [
+    0.0,
+    0.0,
+    0.0,
+    1.0
+   ],
+   "nodeType": "empty_node"
+  },
+  {
+   "socketName": "socket_acc1",
+   "parentBone": "hand_l",
+   "position": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "rotation": [
+    0.0,
+    0.0,
+    0.0,
+    1.0
+   ],
+   "nodeType": "empty_node"
+  },
+  {
+   "socketName": "socket_acc2",
+   "parentBone": "hips",
+   "position": [
+    0.12,
+    0.0,
+    0.0
+   ],
+   "rotation": [
+    0.0,
+    0.0,
+    0.0,
+    1.0
+   ],
+   "nodeType": "empty_node"
+  },
+  {
+   "socketName": "socket_shin_l",
+   "parentBone": "calf_l",
+   "position": [
+    0.0,
+    -0.2,
+    0.0
+   ],
+   "rotation": [
+    0.0,
+    0.0,
+    0.0,
+    1.0
+   ],
+   "nodeType": "empty_node"
+  },
+  {
+   "socketName": "socket_shin_r",
+   "parentBone": "calf_r",
+   "position": [
+    0.0,
+    -0.2,
+    0.0
+   ],
+   "rotation": [
+    0.0,
+    0.0,
+    0.0,
+    1.0
+   ],
+   "nodeType": "empty_node"
+  },
+  {
+   "socketName": "socket_foot_l",
+   "parentBone": "foot_l",
+   "position": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "rotation": [
+    0.0,
+    0.0,
+    0.0,
+    1.0
+   ],
+   "nodeType": "empty_node"
+  },
+  {
+   "socketName": "socket_foot_r",
+   "parentBone": "foot_r",
+   "position": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "rotation": [
+    0.0,
+    0.0,
+    0.0,
+    1.0
+   ],
+   "nodeType": "empty_node"
+  },
+  {
+   "socketName": "socket_aura",
+   "parentBone": "spine",
+   "position": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "rotation": [
+    0.0,
+    0.0,
+    0.0,
+    1.0
+   ],
+   "nodeType": "empty_node"
+  },
+  {
+   "socketName": "socket_fx_body",
+   "parentBone": "root",
+   "position": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "rotation": [
+    0.0,
+    0.0,
+    0.0,
+    1.0
+   ],
+   "nodeType": "empty_node"
+  }
+ ],
+ "morphTargets": {
+  "requiredForLegacy": false,
+  "requiredForNextGen": true,
+  "exactNames": [
+   "face_serene",
+   "face_sharp",
+   "face_noble",
+   "face_resolute",
+   "face_youthful",
+   "face_mystic",
+   "eye_phoenix",
+   "eye_almond",
+   "eye_sword_brow",
+   "eye_moonlit",
+   "eye_immortal",
+   "blink_l",
+   "blink_r",
+   "smile_soft",
+   "brow_furrow",
+   "mouth_open"
+  ]
+ },
+ "materials": [
+  {
+   "name": "mat_skin",
+   "maxTextureSizePx": 1024,
+   "requiredChannels": [
+    "baseColorTexture",
+    "normalTexture",
+    "metallicRoughnessTexture",
+    "occlusionTexture"
+   ]
+  },
+  {
+   "name": "mat_lips",
+   "maxTextureSizePx": 512,
+   "requiredChannels": [
+    "baseColorTexture",
+    "normalTexture"
+   ]
+  },
+  {
+   "name": "mat_eye_sclera",
+   "maxTextureSizePx": 256,
+   "requiredChannels": [
+    "baseColorTexture"
+   ]
+  },
+  {
+   "name": "mat_eye_iris",
+   "maxTextureSizePx": 512,
+   "requiredChannels": [
+    "baseColorTexture"
+   ]
+  },
+  {
+   "name": "mat_eye_pupil",
+   "maxTextureSizePx": 256,
+   "requiredChannels": [
+    "baseColorTexture"
+   ]
+  },
+  {
+   "name": "mat_hair",
+   "maxTextureSizePx": 1024,
+   "requiredChannels": [
+    "baseColorTexture",
+    "normalTexture",
+    "metallicRoughnessTexture"
+   ]
+  },
+  {
+   "name": "mat_robe_primary",
+   "maxTextureSizePx": 1024,
+   "requiredChannels": [
+    "baseColorTexture",
+    "normalTexture",
+    "metallicRoughnessTexture",
+    "occlusionTexture"
+   ]
+  },
+  {
+   "name": "mat_robe_trim",
+   "maxTextureSizePx": 1024,
+   "requiredChannels": [
+    "baseColorTexture",
+    "normalTexture",
+    "metallicRoughnessTexture"
+   ]
+  },
+  {
+   "name": "mat_robe_sash",
+   "maxTextureSizePx": 512,
+   "requiredChannels": [
+    "baseColorTexture",
+    "normalTexture",
+    "metallicRoughnessTexture"
+   ]
+  },
+  {
+   "name": "mat_trousers",
+   "maxTextureSizePx": 512,
+   "requiredChannels": [
+    "baseColorTexture",
+    "normalTexture",
+    "metallicRoughnessTexture"
+   ]
+  },
+  {
+   "name": "mat_boots",
+   "maxTextureSizePx": 512,
+   "requiredChannels": [
+    "baseColorTexture",
+    "normalTexture",
+    "metallicRoughnessTexture"
+   ]
+  }
+ ],
+ "fileSizeLimits": {
+  "maxUncompressedTextureVramBytes": 50331648,
+  "recommendedBinaryGlbSizeBytes": 2621440
+ },
+ "geometryLimits": {
+  "maxTrianglesLegacy": 15000,
+  "maxTrianglesNextGen": 55000,
+  "requiredVertexAttributes": [
+   "POSITION",
+   "NORMAL",
+   "TEXCOORD_0",
+   "JOINTS_0",
+   "WEIGHTS_0",
+   "TANGENT"
+  ],
+  "maxBoneInfluences": 4
+ },
+ "animationClips": [
+  {
+   "name": "Idle",
+   "looping": true,
+   "rootMotion": false
+  },
+  {
+   "name": "Attack",
+   "looping": false,
+   "rootMotion": false
+  },
+  {
+   "name": "Skill",
+   "looping": false,
+   "rootMotion": false
+  },
+  {
+   "name": "Walk",
+   "looping": true,
+   "rootMotion": false
+  },
+  {
+   "name": "Victory",
+   "looping": false,
+   "rootMotion": false
+  }
+ ]
+}
