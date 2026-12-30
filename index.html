@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Eternal Dao Forge: Stage 1 test</title>
+<style>
+  html,body{margin:0;height:100%;background:#14201f;color:#eee8da;font-family:system-ui,sans-serif}
+  body{display:flex;flex-direction:column}
+  #view{flex:1;min-height:0;touch-action:none}
+  nav{display:grid;grid-template-columns:1fr 1fr;gap:6px;padding:8px}
+  button{padding:12px;border:1px solid #6f9c8c;background:none;color:inherit;border-radius:6px}
+  button[aria-pressed=true]{background:#6f9c8c;color:#10201c}
+  p{margin:8px}
+</style>
+<script type="importmap">
+{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+"three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}
+</script>
+</head>
+<body>
+<p id="status">Loading…</p>
+<div id="view"></div>
+<nav></nav>
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+
+const view = document.querySelector('#view'), status = document.querySelector('#status');
+const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+view.append(renderer.domElement);
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(35, 1, 0.05, 50);
+camera.position.set(1.8, 1.2, 3.6);
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.target.set(0, 0.95, 0);
+scene.add(new THREE.HemisphereLight(0xffffff, 0x334444, 2));
+const sun = new THREE.DirectionalLight(0xffffff, 2);
+sun.position.set(2, 3, 2);
+scene.add(sun, new THREE.GridHelper(4, 16, 0x6f9c8c, 0x2c403d));
+
+new ResizeObserver(() => {
+  const w = view.clientWidth, h = view.clientHeight;
+  renderer.setSize(w, h);
+  camera.aspect = w / h;
+  camera.updateProjectionMatrix();
+}).observe(view);
+
+let model, mixer, request = 0;
+function show(name, button) {
+  const mine = ++request;
+  document.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', b === button));
+  status.textContent = 'Loading ' + name + '…';
+  new GLTFLoader().load(`models/${name}.glb`, gltf => {
+    if (mine !== request) return;
+    if (model) scene.remove(model);
+    model = gltf.scene;
+    model.traverse(o => { if (o.isSkinnedMesh) o.frustumCulled = false; });
+    scene.add(model);
+    mixer = new THREE.AnimationMixer(model);
+    if (gltf.animations[0]) mixer.clipAction(gltf.animations[0]).play();
+    status.textContent = name + (gltf.animations[0] ? ': playing bend test' : ': NO ANIMATION FOUND');
+  }, undefined, e => { status.textContent = 'Failed to load: ' + e.message; });
+}
+for (const name of ['male_base', 'female_base', 'male_short_slim', 'male_tall_muscular']) {
+  const b = document.createElement('button');
+  b.textContent = name.replaceAll('_', ' ');
+  b.onclick = () => show(name, b);
+  document.querySelector('nav').append(b);
+}
+document.querySelector('button').click();
+const clock = new THREE.Clock();
+renderer.setAnimationLoop(() => {
+  mixer?.update(clock.getDelta());
+  controls.update();
+  renderer.render(scene, camera);
+});
+</script>
+</body>
+</html>
+a
