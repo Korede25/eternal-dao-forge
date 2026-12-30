@@ -1,86 +1,54 @@
 name: Stage 1 build
-
 on:
-  push:
-    branches: [main]
+  push: { branches: [main] }
   workflow_dispatch:
-
-permissions:
-  contents: read
-  pages: write
-  id-token: write
-
+permissions: { contents: read, pages: write, id-token: write }
 env:
   BLENDER: "4.5.18"
   MPFB_TAG: v2.0.18
-
 jobs:
   build:
     runs-on: ubuntu-24.04
-
     steps:
       - uses: actions/checkout@v4
-
       - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-
+        with: { node-version: 22 }
       - name: Get Blender (checksum verified)
         run: |
           sudo apt-get update
           sudo apt-get install -y libxi6 libxxf86vm1 libxfixes3 libxrender1 libgl1 libsm6 libxkbcommon0
-
-          F=blender-4.5.18-linux-x64.tar.xz
-          URL=https://mirror.twds.com.tw/blender/release/$F
-          SHA=1109ac2261edee8d1074283ddefc6f150a7590e1d6c73ac00144ce64cc81ffad
-
-          curl --fail --location --retry 5 --retry-all-errors \
-            --output "$F" "$URL"
-
-          echo "$SHA  $F" | sha256sum -c -
-
-          mkdir blender-app
-          tar -xf "$F" -C blender-app --strip-components=1
-
+          F=blender-$BLENDER-linux-x64.tar.xz
+          ok=""
+          for BASE in https://mirror.clarkson.edu/blender/release https://mirrors.iu13.net/blender/release https://mirror.blender.org/release https://download.blender.org/release; do
+            echo "Trying $BASE"
+            if curl -fL --retry 2 -o $F $BASE/Blender4.5/$F &&
+               curl -fL --retry 2 -o sums.txt $BASE/Blender4.5/blender-$BLENDER.sha256 &&
+               grep " $F" sums.txt | sha256sum -c -; then ok=1; break; fi
+          done
+          [ -n "$ok" ] || { echo "All Blender mirrors failed"; exit 1; }
+          mkdir blender-app && tar -xf $F -C blender-app --strip-components=1
       - name: Get and install MPFB
         run: |
           curl -fL -o mpfb.tar.gz https://github.com/makehumancommunity/mpfb2/archive/refs/tags/$MPFB_TAG.tar.gz
           sha256sum mpfb.tar.gz
-          mkdir mpfb-src
-          tar -xf mpfb.tar.gz -C mpfb-src --strip-components=1
+          mkdir mpfb-src && tar -xf mpfb.tar.gz -C mpfb-src --strip-components=1
           ./blender-app/blender --command extension build --source-dir mpfb-src/src/mpfb --output-filepath "$PWD/mpfb.zip"
           ./blender-app/blender --command extension install-file -r user_default --enable "$PWD/mpfb.zip"
-
       - name: Generate characters
-        run: |
-          ./blender-app/blender --background --python-exit-code 1 --python blender/build.py -- "$PWD/web/models"
-
+        run: ./blender-app/blender --background --python-exit-code 1 --python blender/build.py -- "$PWD/web/models"
       - name: Khronos validation
         run: |
           npm install --no-save gltf-validator@2.0.0-dev.3.10
           node tools/validate.mjs web/models
-
-      - name: Upload models and report
+      - uses: actions/upload-artifact@v4
         if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: models-and-report
-          path: web/models
-          if-no-files-found: warn
-
-      - name: Upload Pages artifact
-        uses: actions/upload-pages-artifact@v3
-        with:
-          path: web
-
+        with: { name: models-and-report, path: web/models }
+      - uses: actions/upload-pages-artifact@v3
+        with: { path: web }
   deploy:
     needs: build
     runs-on: ubuntu-24.04
-
-    environment:
-      name: github-pages
-      url: ${{ steps.d.outputs.page_url }}
-
+    environment: { name: github-pages, url: "${{ steps.d.outputs.page_url }}" }
     steps:
       - id: d
         uses: actions/deploy-pages@v4
