@@ -30,18 +30,14 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y libxi6 libxxf86vm1 libxfixes3 libxrender1 libgl1 libsm6 libxkbcommon0
 
-          BASE=https://download.blender.org/release/Blender4.5
-          F=blender-$BLENDER-linux-x64.tar.xz
-          UA="Mozilla/5.0 (compatible; EternalDaoForge/1.0)"
+          F=blender-4.5.18-linux-x64.tar.xz
+          URL=https://mirror.twds.com.tw/blender/release/$F
+          SHA=1109ac2261edee8d1074283ddefc6f150a7590e1d6c73ac00144ce64cc81ffad
 
           curl --fail --location --retry 5 --retry-all-errors \
-            --user-agent "$UA" --output "$F" "$BASE/$F"
+            --output "$F" "$URL"
 
-          curl --fail --location --retry 5 --retry-all-errors \
-            --user-agent "$UA" --output "blender-$BLENDER.sha256" \
-            "$BASE/blender-$BLENDER.sha256"
-
-          grep " $F" blender-$BLENDER.sha256 | sha256sum -c -
+          echo "$SHA  $F" | sha256sum -c -
 
           mkdir blender-app
           tar -xf "$F" -C blender-app --strip-components=1
@@ -56,27 +52,31 @@ jobs:
           ./blender-app/blender --command extension install-file -r user_default --enable "$PWD/mpfb.zip"
 
       - name: Generate characters
-        run: ./blender-app/blender --background --python-exit-code 1 --python blender/build.py -- "$PWD/web/models"
+        run: |
+          ./blender-app/blender --background --python-exit-code 1 --python blender/build.py -- "$PWD/web/models"
 
       - name: Khronos validation
         run: |
           npm install --no-save gltf-validator@2.0.0-dev.3.10
           node tools/validate.mjs web/models
 
-      - uses: actions/upload-artifact@v4
+      - name: Upload models and report
         if: always()
+        uses: actions/upload-artifact@v4
         with:
           name: models-and-report
           path: web/models
           if-no-files-found: warn
 
-      - uses: actions/upload-pages-artifact@v3
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v3
         with:
           path: web
 
   deploy:
     needs: build
     runs-on: ubuntu-24.04
+
     environment:
       name: github-pages
       url: ${{ steps.d.outputs.page_url }}
