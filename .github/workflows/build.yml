@@ -40,6 +40,8 @@ jobs:
         run: |
           npm install --no-save gltf-validator@2.0.0-dev.3.10
           node tools/validate.mjs web/models
+      - name: Contract report (does not block the build)
+        run: node tools/check_contract.mjs web/models contract.json
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: models-and-report, path: web/models }
