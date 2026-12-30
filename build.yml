@@ -1,0 +1,50 @@
+name: Stage 1 build
+on:
+  push: { branches: [main] }
+  workflow_dispatch:
+permissions: { contents: read, pages: write, id-token: write }
+env:
+  BLENDER: "4.5.18"
+  MPFB_TAG: v2.0.18
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - name: Get Blender (checksum verified)
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libxi6 libxxf86vm1 libxfixes3 libxrender1 libgl1 libsm6 libxkbcommon0
+          BASE=https://download.blender.org/release/Blender4.5
+          F=blender-$BLENDER-linux-x64.tar.xz
+          curl -fLO $BASE/$F
+          curl -fLO $BASE/blender-$BLENDER.sha256
+          grep " $F" blender-$BLENDER.sha256 | sha256sum -c -
+          mkdir blender-app && tar -xf $F -C blender-app --strip-components=1
+      - name: Get and install MPFB
+        run: |
+          curl -fL -o mpfb.tar.gz https://github.com/makehumancommunity/mpfb2/archive/refs/tags/$MPFB_TAG.tar.gz
+          sha256sum mpfb.tar.gz
+          mkdir mpfb-src && tar -xf mpfb.tar.gz -C mpfb-src --strip-components=1
+          ./blender-app/blender --command extension build --source-dir mpfb-src/src/mpfb --output-filepath "$PWD/mpfb.zip"
+          ./blender-app/blender --command extension install-file -r user_default --enable "$PWD/mpfb.zip"
+      - name: Generate characters
+        run: ./blender-app/blender --background --python-exit-code 1 --python blender/build.py -- "$PWD/web/models"
+      - name: Khronos validation
+        run: |
+          npm install --no-save gltf-validator@2.0.0-dev.3.10
+          node tools/validate.mjs web/models
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: models-and-report, path: web/models }
+      - uses: actions/upload-pages-artifact@v3
+        with: { path: web }
+  deploy:
+    needs: build
+    runs-on: ubuntu-24.04
+    environment: { name: github-pages, url: "${{ steps.d.outputs.page_url }}" }
+    steps:
+      - id: d
+        uses: actions/deploy-pages@v4
