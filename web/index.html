@@ -69,7 +69,7 @@ function show(name, button) {
   label = name;
   document.querySelectorAll('#models button').forEach(b => b.setAttribute('aria-pressed', b === button));
   status.textContent = 'Loading ' + name + '…';
-  new GLTFLoader().load(`models/${name}.glb`, gltf => {
+  new GLTFLoader().load(`models/${name}.glb?v=${Date.now()}`, gltf => {
     if (mine !== request) return;
     if (model) scene.remove(model);
     model = gltf.scene;
