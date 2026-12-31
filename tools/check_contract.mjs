@@ -282,6 +282,25 @@ function check(buf, C, add) {
     else add('NOT VERIFIED', id, `not confirmed as facial: ${list}`);
   }
 
+  // Size and fold-over test at full weight (thresholds are Forge choices).
+  for (const [mi, mesh] of (g.meshes ?? []).entries()) for (const p of mesh.primitives) (p.targets ?? []).forEach((target, k) => {
+    const name = mesh.extras?.targetNames?.[k] ?? k, v = read(p.attributes.POSITION), d = read(target.POSITION);
+    const idx = p.indices === undefined ? null : read(p.indices);
+    if (!v || !d || (p.indices !== undefined && !idx)) return add('NOT VERIFIED', `distortion ${name}`, 'data unavailable');
+    let max = 0, flipped = 0;
+    for (let i = 0; i < d.length; i += 3) max = Math.max(max, Math.hypot(d[i], d[i+1], d[i+2]));
+    const count = idx ? idx.length : v.length / 3;
+    for (let t = 0; t + 2 < count; t += 3) {
+      const ids = [0,1,2].map(c => idx ? idx[t+c] : t+c);
+      if (ids.every(i => !d[i*3] && !d[i*3+1] && !d[i*3+2])) continue;
+      const normal = w => { const [a, b, c] = ids.map(i => [0,1,2].map(x => v[i*3+x] + w * d[i*3+x]));
+        const e = b.map((x, i) => x - a[i]), f = c.map((x, i) => x - a[i]);
+        return [e[1]*f[2]-e[2]*f[1], e[2]*f[0]-e[0]*f[2], e[0]*f[1]-e[1]*f[0]]; };
+      if (normal(0).reduce((sum, x, i) => sum + x * normal(1)[i], 0) < 0) flipped++;
+    }
+    rule(max <= 0.04 && !flipped, `distortion ${name}`, `largest move ${(max*1000).toFixed(1)} mm, ${flipped} triangles flipped`, 'WARNING');
+  });
+
   // Materials and textures. Shared images are counted once.
   const sizes = (g.images ?? []).map((img, i) => {
     let s = null;
