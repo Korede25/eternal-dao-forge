@@ -38,7 +38,10 @@ for (const file of readdirSync(dir).filter(f => f.endsWith('.glb'))) {
   for (const n of nodes) if (skin.joints.some(j => nodes[j] === n) && rename[n.name]) n.name = rename[n.name];
   const id = name => { const i = nodes.findIndex(n => n.name === name); if (i < 0) throw Error(`${file}: no ${name}`); return i; };
   const parentOf = i => nodes.findIndex(n => n.children?.includes(i));
-  const detach = i => { const p = parentOf(i); if (p >= 0) nodes[p].children = nodes[p].children.filter(c => c !== i); return p; };
+  const detach = i => { const p = parentOf(i); if (p >= 0) {
+    nodes[p].children = nodes[p].children.filter(c => c !== i);
+    if (!nodes[p].children.length) delete nodes[p].children; // glTF forbids empty arrays
+  } return p; };
 
   // chest must hang directly from spine. spine_02 stays, with its weights, as a sibling.
   const chest = id('chest'), mid = id('spine_02'), spine = id('spine');
