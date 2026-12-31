@@ -43,6 +43,13 @@ jobs:
         run: node tools/stage3b.mjs web/models contract.json
       - name: Stage 3C animations
         run: node tools/stage3c.mjs web/models
+      - name: Stage 3D facial morphs
+        run: |
+          curl -fL --retry 3 -o faceunits01.zip https://files.makehumancommunity.org/functional/faceunits01.zip ||
+            curl -fL --retry 3 -o faceunits01.zip http://files2.makehumancommunity.org/functional/faceunits01.zip
+          sha256sum faceunits01.zip
+          unzip -q -o faceunits01.zip -d faceunits
+          node tools/stage3d.mjs web/models contract.json mpfb-src/src/mpfb/data faceunits
       - name: Khronos validation
         run: |
           npm install --no-save gltf-validator@2.0.0-dev.3.10
