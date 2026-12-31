@@ -95,11 +95,18 @@ function check(buf, C, add) {
   const world = i => i in parent ? mul(world(parent[i]), local(nodes[i])) : local(nodes[i]);
   rule(skin, 'skin', 'skin present');
   add('PASS', 'joint-count', `${joints.length} joints (information only)`);
-  for (const j of C.coreJoints20) {
-    const i = find(j.name), p = nodes[parent[i]]?.name ?? null;
-    if (i < 0 || !joints.includes(i)) add('FAIL', `joint ${j.name}`, 'missing from skin');
-    else rule(p === j.parent, `joint ${j.name}`, `parent ${p}, expected ${j.parent}`);
+  const HAND = ['l','r'].flatMap(x => ['thumb','index','middle','ring'].flatMap(f => [
+    { name: `${f}_1_${x}`, parent: `hand_${x}` }, { name: `${f}_2_${x}`, parent: `${f}_1_${x}` }]));
+  for (const [kind, list] of [['core', C.coreJoints20], ['hand', HAND]]) {
+    let good = 0, absent = 0;
+    for (const j of list) {
+      const i = find(j.name), p = nodes[parent[i]]?.name ?? null, id = `${kind} joint ${j.name}`;
+      if (i < 0 || !joints.includes(i)) { absent++; add('FAIL', id, 'missing from skin'); }
+      else { if (p === j.parent) good++; rule(p === j.parent, id, `parent ${p}, expected ${j.parent}`); }
+    }
+    rule(good === list.length, `${kind} joints total`, `${good}/${list.length} correct, ${absent} missing`);
   }
+  add('NOT VERIFIED', 'socket-orientation', 'bone local axes unconfirmed; inspect attachments in the game');
   for (const s of C.sockets12) {
     const id = s.socketName, i = find(id), n = nodes[i];
     if (!n) { add('FAIL', id, 'missing'); continue; }
