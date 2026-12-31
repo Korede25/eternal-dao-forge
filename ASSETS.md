@@ -11,3 +11,5 @@
 Stage 1 uses no external asset packs.
 
 Stage 3D adds MakeHuman faceunits01 (CC0 1.0), https://files.makehumancommunity.org/functional/faceunits01.zip, and MPFB face targets (CC0 1.0).
+
+Stage 3E adds skin textures from MakeHuman system assets (CC0 1.0), https://files.makehumancommunity.org/asset_packs/makehuman_system_assets/makehuman_system_assets_cc0.zip, resized with sharp 0.33.5 (Apache 2.0, build only).
