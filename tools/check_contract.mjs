@@ -329,4 +329,29 @@ function check(buf, C, add) {
     }
     if (unread) { add('NOT VERIFIED', id, 'animation data could not be read'); continue; }
     rule(moves, id, moves ? 'present with movement' : 'present but static');
-    if (want.rootMotion === false) rule(!rootMoves, `${id} root-motion`, 'root tran
+    if (want.rootMotion === false) rule(!rootMoves, `${id} root-motion`, 'root translation must stay fixed');
+    if (want.looping) rule(!seam, `${id} loop`, 'first and last keys should match', 'WARNING');
+  }
+  add('NOT VERIFIED', 'forward-and-rest-pose', '+Z facing and T/A-pose need a visual check');
+  add('NOT VERIFIED', 'animation-quality', 'look, timing and deformation need a visual check');
+  add('NOT VERIFIED', 'filament-and-kotlin', 'needs a device import and the game validator');
+}
+
+let report;
+try {
+  const [dir, contract] = process.argv.slice(2);
+  const C = JSON.parse(readFileSync(contract, 'utf8'));
+  report = readdirSync(dir).filter(f => f.endsWith('.glb')).map(file => {
+    const rows = [], add = (status, id, msg) => rows.push({ status, id, msg });
+    try { check(readFileSync(`${dir}/${file}`), C, add); }
+    catch (e) { add('NOT VERIFIED', 'checker-error', e.message); }
+    const order = ['FAIL', 'WARNING', 'NOT VERIFIED', 'PASS'];
+    const tally = order.map(s => `${s}: ${rows.filter(r => r.status === s).length}`).join(', ');
+    rows.sort((a, b) => order.indexOf(a.status) - order.indexOf(b.status));
+    return `${file}\n${tally}\n` + rows.map(r => `[${r.status}] ${r.id}: ${r.msg}`).join('\n');
+  }).join('\n\n') || 'NOT VERIFIED: no GLB files found';
+  console.log(report);
+  writeFileSync(`${dir}/contract-report.txt`, report);
+} catch (e) {
+  console.log('NOT VERIFIED: checker could not run:', e.message);
+}
