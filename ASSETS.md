@@ -9,3 +9,5 @@
 | gltf-validator | 2.0.0-dev.3.10 | npm | Apache 2.0 | No, build check only |
 
 Stage 1 uses no external asset packs.
+
+Stage 3D adds MakeHuman faceunits01 (CC0 1.0), https://files.makehumancommunity.org/functional/faceunits01.zip, and MPFB face targets (CC0 1.0).
