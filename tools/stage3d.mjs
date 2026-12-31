@@ -10,7 +10,7 @@ const pair = (name, w) => [[`${name}Left`, w], [`${name}Right`, w]];
 const RECIPES = {
   face_serene: [['mouth-angles-up', .3], ['chin-width-decr', .25], ...both('eyefold-down', .35)],
   face_sharp: [['chin-width-decr', .8], ['chin-prominent-incr', .4], ['nose-scale-horiz-decr', .4], ...cheek('bones-incr', .6), ...cheek('volume-decr', .6)],
-  face_noble: [['nose-scale-vert-incr', .4], ['nose-hump-decr', .4], ['chin-height-incr', .4], ...cheek('bones-incr', .4)],
+  face_noble: [['nose-scale-vert-incr', .7], ['nose-hump-decr', .6], ...cheek('bones-incr', .8)],
   face_resolute: [['chin-bones-incr', .8], ['chin-width-incr', .6], ['chin-prominent-incr', .5], ['mouth-scale-horiz-incr', .3]],
   face_youthful: [['chin-height-decr', .5], ['nose-scale-vert-decr', .4], ...cheek('volume-incr', .6), ...both('scale-incr', .3)],
   face_mystic: [['chin-triangle', .6], ['mouth-cupidsbow-incr', .4], ...cheek('bones-incr', .5), ...both('corner2-up', .4)],
@@ -22,6 +22,10 @@ const RECIPES = {
   blink_l: [['eyeBlinkLeft', 1]], blink_r: [['eyeBlinkRight', 1]],
   smile_soft: pair('mouthSmile', .6), brow_furrow: pair('browDown', 1), mouth_open: [['jawOpen', .8]],
 };
+
+// Strength for shapes that were too faint to see on the real models.
+const GAIN = { face_serene: 2.2, eye_almond: 2.5, eye_immortal: 2, eye_moonlit: 1.6, eye_phoenix: 1.6 };
+for (const [name, k] of Object.entries(GAIN)) RECIPES[name] = RECIPES[name].map(([t, w]) => [t, w * k]);
 
 const files = new Map();
 for (const root of [`${mpfbData}/targets`, unitsDir])
