@@ -3,6 +3,9 @@ on:
   push: { branches: [main] }
   workflow_dispatch:
 permissions: { contents: read, pages: write, id-token: write }
+concurrency:
+  group: pages
+  cancel-in-progress: false
 env:
   BLENDER: "4.5.18"
   MPFB_TAG: v2.0.18
@@ -36,6 +39,8 @@ jobs:
           ./blender-app/blender --command extension install-file -r user_default --enable "$PWD/mpfb.zip"
       - name: Generate characters
         run: ./blender-app/blender --background --python-exit-code 1 --python blender/build.py -- "$PWD/web/models"
+      - name: Stage 3B skeleton, sockets and height
+        run: node tools/stage3b.mjs web/models contract.json
       - name: Khronos validation
         run: |
           npm install --no-save gltf-validator@2.0.0-dev.3.10
