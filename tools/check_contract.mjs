@@ -316,6 +316,53 @@ function check(buf, C, add) {
   }
   rule(buf.length <= C.fileSizeLimits.recommendedBinaryGlbSizeBytes, 'file-size', `${buf.length} bytes (recommendation)`, 'WARNING');
 
+  // Plays a clip on the real skeleton and skin. Thresholds are Forge choices, not contract rules.
+  function playback(clip, id, want) {
+    const tracks = clip.channels.map(c => ({ c, t: read(clip.samplers[c.sampler].input), v: read(clip.samplers[c.sampler].output) }));
+    const times = [...new Set(tracks.flatMap(k => k.t))].sort((a, b) => a - b), seconds = times.at(-1) - times[0];
+    rule(seconds > 0.2 && seconds < 10, `${id} duration`, `${seconds.toFixed(2)} s (range is a Forge choice)`, 'WARNING');
+    const bad = tracks.filter(k => !nodes[k.c.target.node] || k.c.target.path === 'scale' || k.t.some((x, i) => i && x <= k.t[i-1])
+      || (k.c.target.path === 'rotation' && k.t.some((_, i) => Math.abs(Math.hypot(...k.v.slice(i*4, i*4+4)) - 1) > 0.01)));
+    rule(!bad.length, `${id} channels`, `${tracks.length} channels, ${bad.length} invalid`);
+    let jump = 0;
+    for (const k of tracks) if (k.c.target.path === 'rotation') for (let i = 1; i < k.t.length; i++) {
+      const d = Math.abs([0,1,2,3].reduce((a, x) => a + k.v[i*4+x] * k.v[(i-1)*4+x], 0));
+      jump = Math.max(jump, 2 * Math.acos(Math.min(1, d)) * 180 / Math.PI);
+    }
+    rule(jump <= 35, `${id} snapping`, `largest step between keys ${jump.toFixed(1)} degrees`, 'WARNING');
+    const saved = nodes.map(n => ({ ...n })), feet = ['foot_l', 'foot_r'].map(find), rootAt = [], footAt = [];
+    let lowest = Infinity;
+    for (const time of times) {
+      for (const { c, t, v } of tracks) {
+        const w = v.length / t.length;
+        let i = t.findIndex(x => x >= time); if (i < 0) i = t.length - 1;
+        const a = Math.max(0, i - 1), f = i === a ? 0 : (time - t[a]) / (t[i] - t[a]);
+        let value = Array.from({ length: w }, (_, k) => v[a*w+k] + (v[i*w+k] - v[a*w+k]) * f);
+        if (c.target.path === 'rotation') value = value.map(x => x / Math.hypot(...value));
+        nodes[c.target.node][c.target.path] = value;
+      }
+      rootAt.push(world(find('root')));
+      footAt.push(feet.map(i => world(i).slice(12, 15)));
+      const mats = skinMatrices(g.skins[0]);
+      for (const p of g.meshes.flatMap(m => m.primitives)) {
+        const v = read(p.attributes.POSITION), j = read(p.attributes.JOINTS_0), w = read(p.attributes.WEIGHTS_0);
+        for (let k = 0; k < v.length / 3; k++) {
+          let y = 0;
+          for (let c = 0; c < 4; c++) if (w[k*4+c]) { const m = mats[j[k*4+c]]; y += w[k*4+c] * (m[1]*v[k*3] + m[5]*v[k*3+1] + m[9]*v[k*3+2] + m[13]); }
+          lowest = Math.min(lowest, y);
+        }
+      }
+      nodes.forEach((n, i) => { for (const key of ['translation','rotation']) if (saved[i][key]) n[key] = saved[i][key]; else delete n[key]; });
+    }
+    rule(rootAt.every(m => m.every((x, i) => Math.abs(x - rootAt[0][i]) < 1e-4)), `${id} root-still`, 'root world transform stays fixed');
+    rule(lowest >= -0.02, `${id} ground`, `lowest skinned vertex Y=${lowest.toFixed(3)}`, 'WARNING');
+    if (want.name === 'Walk') add('NOT VERIFIED', `${id} foot-sliding`, 'in-place walk; depends on the game movement speed');
+    else {
+      const drift = Math.max(...footAt.flatMap(f => f.map((p, s) => Math.hypot(...p.map((x, i) => x - footAt[0][s][i])))));
+      rule(drift <= 0.01, `${id} planted-feet`, `largest ankle drift ${(drift * 100).toFixed(2)} cm`, 'WARNING');
+    }
+  }
+
   // Animations
   const root = find('root');
   for (const want of C.animationClips) {
@@ -336,6 +383,7 @@ function check(buf, C, add) {
     }
     if (unread) { add('NOT VERIFIED', id, 'animation data could not be read'); continue; }
     rule(moves, id, moves ? 'present with movement' : 'present but static');
+    playback(clip, id, want);
     if (want.rootMotion === false) rule(!rootMoves, `${id} root-motion`, 'root translation must stay fixed');
     if (want.looping) rule(!seam, `${id} loop`, 'first and last keys should match', 'WARNING');
   }
