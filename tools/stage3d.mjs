@@ -8,7 +8,7 @@ const both = (name, w) => [[`l-eye-${name}`, w], [`r-eye-${name}`, w]];
 const cheek = (name, w) => [[`l-cheek-${name}`, w], [`r-cheek-${name}`, w]];
 const pair = (name, w) => [[`${name}Left`, w], [`${name}Right`, w]];
 const RECIPES = {
-  face_serene: [['mouth-angles-up', .3], ['chin-width-decr', .25], ...both('eyefold-down', .35)],
+  face_serene: [['mouth-angles-up', .65], ['chin-width-decr', .55], ...both('eyefold-down', .35)],
   face_sharp: [['chin-width-decr', .8], ['chin-prominent-incr', .4], ['nose-scale-horiz-decr', .4], ...cheek('bones-incr', .6), ...cheek('volume-decr', .6)],
   face_noble: [['nose-scale-vert-incr', .7], ['nose-hump-decr', .6], ...cheek('bones-incr', .8)],
   face_resolute: [['chin-bones-incr', .8], ['chin-width-incr', .6], ['chin-prominent-incr', .5], ['mouth-scale-horiz-incr', .3]],
@@ -24,7 +24,7 @@ const RECIPES = {
 };
 
 // Strength for shapes that were too faint to see on the real models.
-const GAIN = { face_serene: 2.2, eye_almond: 2.5, eye_immortal: 2, eye_moonlit: 1.6, eye_phoenix: 1.6 };
+const GAIN = { eye_almond: 2.5, eye_immortal: 1.5, eye_moonlit: 1.6, eye_phoenix: 1.6 };
 for (const [name, k] of Object.entries(GAIN)) RECIPES[name] = RECIPES[name].map(([t, w]) => [t, w * k]);
 
 const files = new Map();
