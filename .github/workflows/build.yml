@@ -62,6 +62,8 @@ jobs:
         run: node tools/stage3f.mjs web/models mpfb-src/src/mpfb/data faceunits
       - name: Stage 3G base layer
         run: node tools/stage3g.mjs web/models
+      - name: Stage 3H reduce file size
+        run: node tools/stage3h.mjs web/models
       - name: Khronos validation
         run: |
           npm install --no-save gltf-validator@2.0.0-dev.3.10
