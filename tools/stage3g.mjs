@@ -103,11 +103,17 @@ for (const file of readdirSync(dir).filter(f => f.endsWith('.glb'))) {
     }
     const hem = new Set([...edges].filter(([, n]) => n === 1).flatMap(([k]) => k.split('|')));
     const free = [...near.keys()].filter(k => !hem.has(k) && at.get(k)[1] > up(.46) + INSET && at.get(k)[1] < up(.76) - INSET);
-    for (let pass = 0; pass < 14; pass++) {
+    for (let pass = 0; pass < 30; pass++) {
       const next = free.map(k => [k, [0,1,2].map(c => .4 * at.get(k)[c] + .6 * [...near.get(k)].reduce((sum, n) => sum + at.get(n)[c], 0) / near.get(k).size)]);
       next.forEach(([k, p]) => at.set(k, p));
     }
-    verts.forEach((v, i) => v.P = at.get(ids[i]).map(Math.fround));
+    // Where skin remains underneath, the fabric must not move, or the skin shows through.
+    const used = new Set(kept), skinPts = pos.filter((p, i) => used.has(i) && p[1] > up(.46) - .05 && p[1] < up(.76) + .05);
+    verts.forEach((v, i) => {
+      const d = Math.sqrt(Math.min(...skinPts.map(p => (p[0]-v.P[0])**2 + (p[1]-v.P[1])**2 + (p[2]-v.P[2])**2)));
+      const f = Math.max(0, Math.min(1, (d - .018) / .015)); // 0 = keep original, 1 = fully smoothed
+      v.P = at.get(ids[i]).map((x, c) => Math.fround(v.P[c] + (x - v.P[c]) * f));
+    });
     const sums = new Map();
     for (let t = 0; t < indices.length; t += 3) {
       const [a, b, c] = [0,1,2].map(e => verts[indices[t+e]].P);
