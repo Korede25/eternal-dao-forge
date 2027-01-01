@@ -92,6 +92,31 @@ for (const file of readdirSync(dir).filter(f => f.endsWith('.glb'))) {
     }
     indices.push(unique.get(k));
   }
+  // Relax the female top so it reads as stretched cloth. Hem vertices stay put.
+  if (female) {
+    const ids = verts.map(v => key(v.P)), near = new Map(), edges = new Map(), at = new Map(verts.map((v, i) => [ids[i], v.P]));
+    for (let t = 0; t < indices.length; t += 3) for (let e = 0; e < 3; e++) {
+      const a = ids[indices[t+e]], b = ids[indices[t+(e+1)%3]];
+      if (a === b) continue;
+      for (const [x, y] of [[a, b], [b, a]]) { if (!near.has(x)) near.set(x, new Set()); near.get(x).add(y); }
+      const k = a < b ? a + '|' + b : b + '|' + a; edges.set(k, (edges.get(k) ?? 0) + 1);
+    }
+    const hem = new Set([...edges].filter(([, n]) => n === 1).flatMap(([k]) => k.split('|')));
+    const free = [...near.keys()].filter(k => !hem.has(k) && at.get(k)[1] > up(.46) + INSET && at.get(k)[1] < up(.76) - INSET);
+    for (let pass = 0; pass < 14; pass++) {
+      const next = free.map(k => [k, [0,1,2].map(c => .4 * at.get(k)[c] + .6 * [...near.get(k)].reduce((sum, n) => sum + at.get(n)[c], 0) / near.get(k).size)]);
+      next.forEach(([k, p]) => at.set(k, p));
+    }
+    verts.forEach((v, i) => v.P = at.get(ids[i]).map(Math.fround));
+    const sums = new Map();
+    for (let t = 0; t < indices.length; t += 3) {
+      const [a, b, c] = [0,1,2].map(e => verts[indices[t+e]].P);
+      const u = b.map((x, k) => x - a[k]), w = c.map((x, k) => x - a[k]);
+      const f = [u[1]*w[2]-u[2]*w[1], u[2]*w[0]-u[0]*w[2], u[0]*w[1]-u[1]*w[0]];
+      for (let e = 0; e < 3; e++) { const k = ids[indices[t+e]]; sums.set(k, f.map((x, c) => x + (sums.get(k)?.[c] ?? 0))); }
+    }
+    verts.forEach((v, i) => v.N = unit(sums.get(ids[i]) ?? v.N));
+  }
   const col = k => verts.map(v => v[k]);
   const bounds = { min: [0,1,2].map(c => Math.min(...verts.map(v => v.P[c]))), max: [0,1,2].map(c => Math.max(...verts.map(v => v.P[c]))) };
   body.indices = put(kept.map(i => [i]), 'SCALAR', pos.length > 65535 ? 5125 : 5123);
