@@ -58,6 +58,8 @@ jobs:
           unzip -q -o system.zip 'skins/*' -d system
           npm install --no-save sharp@0.33.5
           node tools/stage3e.mjs web/models system/skins
+      - name: Stage 3F eyes
+        run: node tools/stage3f.mjs web/models mpfb-src/src/mpfb/data faceunits
       - name: Khronos validation
         run: |
           npm install --no-save gltf-validator@2.0.0-dev.3.10
