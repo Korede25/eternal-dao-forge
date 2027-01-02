@@ -17,7 +17,8 @@ const cloth = (rgb, pattern) => png((u, v, x, y) => { const motif = pattern && M
 const weave = await png((u, v, x, y) => [128 + (x % 4 < 2 ? 5 : -5), 128 + (y % 4 < 2 ? 5 : -5), 254]);
 const strands = await png((u) => [128 + 55 * Math.sin(u * 190), 128, 230]);
 const orm = (rough, metal) => sharp({ create: { width: 8, height: 8, channels: 3, background: { r: 255, g: rough, b: metal } } }).png().toBuffer();
-const gold = await png((u, v) => { const line = Math.sin(u * 120) * Math.sin(v * 30) > .5 ? 35 : 0; return [176 + line, 138 + line, 62 + line / 2]; });
+const gold = await png((u, v) => { const line = Math.sin(u * 120) * Math.sin(v * 30) > .5 ? 35 : 0; return [150 + line, 122 + line, 70 + line / 2]; });
+const jade = await png((u, v) => { const t = Math.sin(u * 23) * Math.sin(v * 17) * 9; return [92 + t, 158 + t, 132 + t]; });
 const hairColor = await png(u => { const s = Math.sin(u * 190) * 7 + Math.sin(u * 67) * 5; return [24 + s, 18 + s, 17 + s]; });
 const LOOK = {
   female: { mat_robe_primary: await cloth([182, 210, 203]), mat_robe_sash: await cloth([44, 103, 104]), mat_boots: await cloth([205, 205, 192]) },
@@ -88,32 +89,50 @@ for (const file of readdirSync(dir).filter(f => f.endsWith('.glb'))) {
     tri => tri.every(i => pos[i][1] > up(.08) && pos[i][1] < up(.72) && share(i, /arm|hand|shoulder/) < .05), i => female && pos[i][1] > up(.4) && pos[i][1] < up(.8) && pos[i][2] > 0 ? .004 : 0);
   shell('mat_boots', i => pos[i][1] < knee[1] * .62, .008, tri => tri.every(i => pos[i][1] < knee[1] * .55));
 
+  // Smooth chest and toes so cloth and leather do not copy the skin underneath.
+  function relax(p, pick, passes, lift) {
+    const key = v => v.map(x => Math.round(x * 2e4)).join(), ids = p.P.map(key), at = new Map(p.P.map((v, i) => [ids[i], v])), near = new Map();
+    for (let t = 0; t < p.I.length; t += 3) for (let e = 0; e < 3; e++) {
+      const a = ids[p.I[t+e]], b = ids[p.I[t+(e+1)%3]];
+      if (a !== b) for (const [x, y] of [[a, b], [b, a]]) (near.get(x) ?? near.set(x, new Set()).get(x)).add(y);
+    }
+    const free = [...near.keys()].filter(k => pick(at.get(k)));
+    for (let n = 0; n < passes; n++) free.map(k => [k, [0,1,2].map(c => .4 * at.get(k)[c] + .6 * [...near.get(k)].reduce((t, x) => t + at.get(x)[c], 0) / near.get(k).size)])
+      .forEach(([k, v]) => at.set(k, v));
+    const done = new Set(free);
+    p.P = p.P.map((v, i) => done.has(ids[i]) ? add(at.get(ids[i]), mul(unit(p.N[i]), lift)) : v);
+  }
+  if (female && parts.mat_robe_primary) relax(parts.mat_robe_primary, v => v[1] > up(.36) && v[1] < up(.84) && v[2] > 0 && Math.abs(v[0]) < .17, 25, .018);
+  if (parts.mat_boots) relax(parts.mat_boots, v => v[1] < .11, 30, .014);
+
   // Waist size measured from the body, then the skirt and sash are built around it.
   const waist = up(.2), band = pos.filter((p, i) => Math.abs(p[1] - waist) < .04 && share(i, limb) < .1);
   const mid = [0, 2].map(c => (Math.max(...band.map(p => p[c])) + Math.min(...band.map(p => p[c]))) / 2);
   const rx = Math.max(.11, ...band.map(p => Math.abs(p[0] - mid[0]))) + .02, rz = Math.max(.09, ...band.map(p => Math.abs(p[2] - mid[1]))) + .02;
+  const pleat = (a, v) => 1 + (.012 + .075 * v) * (.65 * Math.sin(a * 13) + .35 * Math.sin(a * 5 + 1));
   const ring = (a, y, sx, sz) => [mid[0] + Math.sin(a) * sx, y, mid[1] + Math.cos(a) * sz];
-  const clear = (a, y, sx, sz) => {
+  const clear = (a, y, sx, sz, margin = .032) => {
     const dx = Math.sin(a), dz = Math.cos(a), own = 1 / Math.hypot(dx / sx, dz / sz);
     let need = own;
     for (let i = 0; i < pos.length; i++) {
       if (Math.abs(pos[i][1] - y) > .035 || share(i, limb) > .1) continue;
       const x = pos[i][0] - mid[0], z = pos[i][2] - mid[1], along = x * dx + z * dz;
-      if (along > 0 && Math.abs(x * dz - z * dx) < .05) need = Math.max(need, along + .03);
+      if (along > 0 && Math.abs(x * dz - z * dx) < .05) need = Math.max(need, along + margin);
     }
     return need / own;
   };
-  const skirt = (name, hem, flare, open, extra) => loft(name, 10, 40, (v, u) => {
-    const a = open + u * (2 * Math.PI - 2 * open), y = waist + (hem - waist) * v, fold = 1 + .05 * v * Math.sin(a * 11);
+  const skirt = (name, hem, flare, open, extra) => loft(name, 14, 78, (v, u) => {
+    const a = open + u * (2 * Math.PI - 2 * open), y = waist + (hem - waist) * v, fold = pleat(a, v);
     const leg = Math.min(.85, v * 1.25), left = Math.max(0, Math.min(1, .5 + Math.sin(a) * .9)), low = Math.max(0, (waist - y - (waist - knee[1])) / .2);
     const w = [[J('hips'), 1 - leg]];
     for (const [s, k] of [['l', left], ['r', 1 - left]]) w.push([J(`thigh_${s}`), leg * k * (1 - Math.min(1, low))], [J(`calf_${s}`), leg * k * Math.min(1, low)]);
-    const sx = (rx + extra + flare * v) * fold, sz = (rz + extra + flare * v * .8) * fold, k = clear(a, y, sx, sz);
+    const sx = (rx + extra + flare * v) * fold, sz = (rz + extra + flare * v * .8) * fold, k = clear(a, y, sx, sz, .032 + extra);
     return { p: ring(a, y, sx * k, sz * k), w };
   }, false);
   skirt('mat_robe_primary', knee[1] * (female ? .25 : .45), female ? .2 : .13, .12, 0);
+  skirt('mat_robe_sash', knee[1] * .5, female ? .1 : .06, 0, -.012); // closed inner skirt
   const hem = knee[1] * (female ? .25 : .45), rim = (female ? .2 : .13) + .004;
-  loft('mat_robe_trim', 1, 40, (v, u) => { const a = .12 + u * (2 * Math.PI - .24), left = Math.max(0, Math.min(1, .5 + Math.sin(a) * .9)), fold = 1 + .05 * Math.sin(a * 11);
+  loft('mat_robe_trim', 1, 78, (v, u) => { const a = .12 + u * (2 * Math.PI - .24), left = Math.max(0, Math.min(1, .5 + Math.sin(a) * .9)), fold = pleat(a, 1);
     return { p: ring(a, hem + .05 * (1 - v), (rx + rim) * fold, (rz + rim * .82) * fold), w: [[J('calf_l'), left], [J('calf_r'), 1 - left]] }; }, false);
   const flat = y => [[J('spine'), 1], [J('hips'), y]];
   for (const [name, lo, hi, out] of [['mat_robe_sash', -.035, .06, .016], ['mat_robe_trim', -.002, .022, .022]])
@@ -122,14 +141,55 @@ for (const file of readdirSync(dir).filter(f => f.endsWith('.glb'))) {
   // Wide hanging sleeves with a gold cuff.
   for (const s of ['l', 'r']) {
     const e = at(`forearm_${s}`), h = at(`hand_${s}`), d = unit(sub(h, e)), side = unit(cross(d, [0, 0, 1])), other = cross(d, side);
-    for (const [name, from, to] of [['mat_robe_primary', -.12, .92], ['mat_robe_trim', .92, 1]]) loft(name, 6, 20, (v, u) => {
-      const t = from + (to - from) * v, a = u * 2 * Math.PI, r = .055 + .065 * Math.max(0, t);
+    for (const [name, from, to] of [['mat_robe_primary', -.12, .92], ['mat_robe_trim', .92, 1]]) loft(name, 14, 36, (v, u) => {
+      const t = from + (to - from) * v, a = u * 2 * Math.PI, r = (.048 + .045 * Math.max(0, t)) * (1 + .09 * Math.max(0, t) * Math.sin(a * 7));
       const c = add(e, mul(sub(h, e), t)), o = add(mul(side, Math.cos(a) * r), mul(other, Math.sin(a) * r));
       const p = add(c, o);
-      p[1] -= Math.max(0, t) * .07 * Math.max(0, -o[1] / r);
+      p[1] -= Math.max(0, t) ** 2 * .22 * Math.max(0, -o[1] / r) ** 2;
       return { p, w: [[J(`forearm_${s}`), Math.min(1, .6 + t)], [J(`upperarm_${s}`), Math.max(0, .4 - t)]] };
     });
   }
+  // Belt clasp with jade, cord and tassel; boot cuffs.
+  const front = Math.max(mid[1] + rz, ...pos.filter((p, i) => Math.abs(p[1] - waist) < .02 && Math.abs(p[0]) < .05 && share(i, limb) < .1).map(p => p[2])) + .03;
+  const gem = (name, c, w, h, d) => loft(name, 8, 16, (v, u) => { const a = v * Math.PI, b = u * 2 * Math.PI;
+    return { p: add(c, [w * Math.sin(a) * Math.sin(b), -h * Math.cos(a), d * Math.sin(a) * Math.cos(b)]), w: flat(1) }; });
+  const drop = (name, from, to, r0, r1) => loft(name, 8, 8, (v, u) => { const y = from + (to - from) * v, r = r0 + (r1 - r0) * v, a = u * 2 * Math.PI;
+    return { p: [mid[0] + .018 + r * Math.sin(a), y, front + .008 + .07 * (waist - y) + r * Math.cos(a)], w: flat(1) }; });
+  gem('mat_robe_trim', [mid[0], waist + .012, front], .045, .032, .012);
+  gem('mat_jade', [mid[0], waist + .012, front + .01], .019, .019, .008);
+  drop('mat_robe_trim', waist - .02, waist - .19, .004, .004);
+  gem('mat_jade', [mid[0] + .018, waist - .2, front + .022], .022, .022, .007);
+  drop('mat_jade', waist - .22, waist - .36, .008, .022);
+  for (const s of ['l', 'r']) { const c = add(at(`calf_${s}`), mul(sub(at(`foot_${s}`), at(`calf_${s}`)), .4));
+    loft('mat_robe_trim', 1, 24, (v, u) => { const a = u * 2 * Math.PI;
+      return { p: add(c, [.062 * Math.sin(a), .022 * (v - .5), .062 * Math.cos(a)]), w: [[J(`calf_${s}`), 1]] }; }); }
+
+  // Open outer coat with gold lapels, always just outside the inner skirt.
+  const coatTop = up(.9), coatEnd = knee[1] * (female ? .55 : .62), skirtEnd = knee[1] * (female ? .25 : .45), flare = female ? .2 : .13;
+  const coat = (v, a, lift = 0) => {
+    const y = coatTop + (coatEnd - coatTop) * v, q = Math.max(0, (waist - y) / (waist - skirtEnd)), fold = pleat(a, q);
+    const sx = (rx + (y > waist ? -.01 : .016 + flare * q) + lift) * fold, sz = (rz + (y > waist ? -.01 : .016 + flare * q * .8) + lift) * fold;
+    const k = clear(a, y, sx, sz, (female && y > up(.36) ? .048 : .038) + lift);
+    const leg = Math.min(.85, q * 1.25), left = Math.max(0, Math.min(1, .5 + Math.sin(a) * .9));
+    const w = y > waist ? [[J(y > up(.55) ? 'chest' : 'spine'), 1]] : [[J('hips'), 1 - leg], [J('thigh_l'), leg * left], [J('thigh_r'), leg * (1 - left)]];
+    return { p: ring(a, y, sx * k, sz * k), w };
+  };
+  const gap = v => .62 - .28 * Math.sin(Math.PI * Math.min(1, v * 1.7));
+  loft('mat_robe_sash', 24, 48, (v, u) => coat(v, gap(v) + u * (2 * Math.PI - 2 * gap(v))), false);
+  for (const edge of [0, 1]) loft('mat_robe_trim', 24, 2, (v, u) =>
+    coat(v, edge ? 2 * Math.PI - gap(v) - .09 * u : gap(v) + .09 * u, .005), false);
+
+  // Layered, pointed shoulder pieces.
+  for (const s of ['l', 'r']) {
+    const sh = at(`upperarm_${s}`), side = Math.sign(sh[0]);
+    for (const [name, size, lift] of [['mat_robe_sash', 1, 0], ['mat_robe_trim', .74, .01], ['mat_robe_primary', .48, .018]])
+      loft(name, 8, 16, (v, u) => {
+        const t = u * Math.PI - Math.PI / 2, half = .072 * size * Math.sin(Math.PI * (.16 + .82 * (1 - v)));
+        const x = sh[0] + side * (-.05 + .15 * size * v), y = sh[1] + .05 + lift - .065 * v * v + .045 * v ** 4;
+        return { p: [x, y - (1 - Math.cos(t)) * .042, sh[2] + Math.sin(t) * half], w: [[J(`shoulder_${s}`), 1 - v * .6], [J(`upperarm_${s}`), v * .6]] };
+      }, false);
+  }
+
   // Crossed collar.
   const chestFront = y => Math.max(...pos.filter((p, i) => Math.abs(p[1] - y) < .02 && Math.abs(p[0]) < .07 && share(i, limb) < .1).map(p => p[2]), 0);
   for (const s of [1, -1]) loft('mat_robe_trim', 10, 2, (v, u) => {
@@ -171,9 +231,9 @@ for (const file of readdirSync(dir).filter(f => f.endsWith('.glb'))) {
   for (const [name, p] of Object.entries(parts)) {
     if (!p.I.length) continue;
     const hair = name === 'mat_hair', trim = name === 'mat_robe_trim';
-    const color = texture(hair ? hairColor : trim ? gold : LOOK[female ? 'female' : 'male'][name]);
+    const color = texture(hair ? hairColor : trim ? gold : name === 'mat_jade' ? jade : LOOK[female ? 'female' : 'male'][name]);
     const normal = texture(hair ? strands : weave);
-    const packed = texture(await orm(trim ? 105 : hair ? 150 : 205, trim ? 190 : 0));
+    const packed = texture(await orm(trim ? 130 : name === 'mat_jade' ? 70 : hair ? 150 : 215, trim ? 145 : 0));
     const material = g.materials.push({ name, doubleSided: true, normalTexture: { index: normal }, occlusionTexture: { index: packed },
       pbrMetallicRoughness: { baseColorTexture: { index: color }, metallicRoughnessTexture: { index: packed } } }) - 1;
     const weights = p.W.map(list => { const best = list.filter(x => x[0] >= 0 && x[1] > 1e-4).sort((a, b) => b[1] - a[1]).slice(0, 4);
