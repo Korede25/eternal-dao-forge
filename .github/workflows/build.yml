@@ -64,12 +64,19 @@ jobs:
         run: node tools/stage3g.mjs web/models
       - name: Stage 3H reduce file size
         run: node tools/stage3h.mjs web/models
+      - name: Stage 4A Xianxia prototypes
+        run: |
+          npm install --no-save sharp@0.33.5
+          node tools/stage4a.mjs web/models
       - name: Khronos validation
         run: |
           npm install --no-save gltf-validator@2.0.0-dev.3.10
           node tools/validate.mjs web/models
+          node tools/validate.mjs web/models/xianxia
       - name: Contract report (does not block the build)
-        run: node tools/check_contract.mjs web/models contract.json
+        run: |
+          node tools/check_contract.mjs web/models contract.json
+          node tools/check_contract.mjs web/models/xianxia contract.json
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: models-and-report, path: web/models }
