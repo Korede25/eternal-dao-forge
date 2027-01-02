@@ -100,7 +100,11 @@ for (const file of readdirSync(dir).filter(f => f.endsWith('.glb'))) {
     for (let n = 0; n < passes; n++) free.map(k => [k, [0,1,2].map(c => .4 * at.get(k)[c] + .6 * [...near.get(k)].reduce((t, x) => t + at.get(x)[c], 0) / near.get(k).size)])
       .forEach(([k, v]) => at.set(k, v));
     const done = new Set(free);
-    p.P = p.P.map((v, i) => done.has(ids[i]) ? add(at.get(ids[i]), mul(unit(p.N[i]), lift)) : v);
+    p.P = p.P.map((v, i) => {
+      if (!done.has(ids[i])) return v;
+      const n = unit(p.N[i]), q = add(at.get(ids[i]), mul(n, lift)), d = sub(q, v).reduce((t, x, c) => t + x * n[c], 0);
+      return d < .002 ? add(q, mul(n, .002 - d)) : q;
+    });
   }
   if (female && parts.mat_robe_primary) relax(parts.mat_robe_primary, v => v[1] > up(.36) && v[1] < up(.84) && v[2] > 0 && Math.abs(v[0]) < .17, 25, .018);
   if (parts.mat_boots) relax(parts.mat_boots, v => v[1] < .11, 30, .014);
@@ -168,14 +172,14 @@ for (const file of readdirSync(dir).filter(f => f.endsWith('.glb'))) {
   const coatTop = up(.9), coatEnd = knee[1] * (female ? .55 : .62), skirtEnd = knee[1] * (female ? .25 : .45), flare = female ? .2 : .13;
   const coat = (v, a, lift = 0) => {
     const y = coatTop + (coatEnd - coatTop) * v, q = Math.max(0, (waist - y) / (waist - skirtEnd)), fold = pleat(a, q);
-    const sx = (rx + (y > waist ? -.01 : .016 + flare * q) + lift) * fold, sz = (rz + (y > waist ? -.01 : .016 + flare * q * .8) + lift) * fold;
-    const k = clear(a, y, sx, sz, (female && y > up(.36) ? .048 : .038) + lift);
+    const sx = (rx + (y > waist ? -.01 : .028 + flare * q) + lift) * fold, sz = (rz + (y > waist ? -.01 : .028 + flare * q * .8) + lift) * fold;
+    const k = clear(a, y, sx, sz, (y > waist ? (female && y > up(.36) ? .048 : .038) : .05) + lift);
     const leg = Math.min(.85, q * 1.25), left = Math.max(0, Math.min(1, .5 + Math.sin(a) * .9));
     const w = y > waist ? [[J(y > up(.55) ? 'chest' : 'spine'), 1]] : [[J('hips'), 1 - leg], [J('thigh_l'), leg * left], [J('thigh_r'), leg * (1 - left)]];
     return { p: ring(a, y, sx * k, sz * k), w };
   };
   const gap = v => .62 - .28 * Math.sin(Math.PI * Math.min(1, v * 1.7));
-  loft('mat_robe_sash', 24, 48, (v, u) => coat(v, gap(v) + u * (2 * Math.PI - 2 * gap(v))), false);
+  loft('mat_robe_sash', 24, 78, (v, u) => coat(v, gap(v) + u * (2 * Math.PI - 2 * gap(v))), false);
   for (const edge of [0, 1]) loft('mat_robe_trim', 24, 2, (v, u) =>
     coat(v, edge ? 2 * Math.PI - gap(v) - .09 * u : gap(v) + .09 * u, .005), false);
 
@@ -184,8 +188,8 @@ for (const file of readdirSync(dir).filter(f => f.endsWith('.glb'))) {
     const sh = at(`upperarm_${s}`), side = Math.sign(sh[0]);
     for (const [name, size, lift] of [['mat_robe_sash', 1, 0], ['mat_robe_trim', .74, .01], ['mat_robe_primary', .48, .018]])
       loft(name, 8, 16, (v, u) => {
-        const t = u * Math.PI - Math.PI / 2, half = .072 * size * Math.sin(Math.PI * (.16 + .82 * (1 - v)));
-        const x = sh[0] + side * (-.05 + .15 * size * v), y = sh[1] + .05 + lift - .065 * v * v + .045 * v ** 4;
+        const t = u * Math.PI - Math.PI / 2, half = .086 * size * Math.sin(Math.PI * (.16 + .82 * (1 - v)));
+        const x = sh[0] + side * (-.075 + .17 * size * v), y = sh[1] + .032 + lift - .065 * v * v + .045 * v ** 4;
         return { p: [x, y - (1 - Math.cos(t)) * .042, sh[2] + Math.sin(t) * half], w: [[J(`shoulder_${s}`), 1 - v * .6], [J(`upperarm_${s}`), v * .6]] };
       }, false);
   }
@@ -207,7 +211,8 @@ for (const file of readdirSync(dir).filter(f => f.endsWith('.glb'))) {
     return { p: add(knot, [.045 * Math.sin(a) * Math.sin(b) * k, -.04 * Math.cos(a), .045 * Math.sin(a) * Math.cos(b) * k]), w: head }; });
   loft('mat_robe_trim', 1, 20, (v, u) => ({ p: add(knot, [.037 * Math.sin(u * 2 * Math.PI), -.035 + .02 * v, .037 * Math.cos(u * 2 * Math.PI)]), w: head }));
   loft('mat_robe_trim', 6, 8, (v, u) => ({ p: add(knot, [-.09 + .18 * v, .005 + .004 * Math.cos(u * 2 * Math.PI), .004 * Math.sin(u * 2 * Math.PI) + (v > .93 ? 0 : 0)]), w: head }));
-  const back = cz - depth - .025, length = female ? .55 : .36;
+  const spineBack = Math.min(...pos.filter((p, i) => p[1] > up(.4) && p[1] < up(1) && Math.abs(p[0]) < .06 && share(i, limb) < .1).map(p => p[2]));
+  const back = Math.min(cz - depth - .025, spineBack - .06), length = female ? .55 : .36;
   const lock = (start, drop, curve, width, thick) => loft('mat_hair', 14, 10, (v, u) => {
     const a = u * 2 * Math.PI, taper = Math.sin(Math.PI * (.12 + .86 * v)) ** .7;
     const c = add(start, [Math.sin(v * 5) * .012, -drop * v, curve(v)]);
