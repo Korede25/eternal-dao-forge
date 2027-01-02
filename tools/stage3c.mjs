@@ -83,7 +83,7 @@ for (const file of readdirSync(dir).filter(f => f.endsWith('.glb'))) {
     for (const [s, S, k] of [['l', 'L', 0], ['r', 'R', 1]]) {
       const H = add(hips, sub(at(`thigh_${s}`), at('hips')));
       const side = k ? -1 : 1;
-      const T = p.sit ? [at('hips')[0] - side * .13 * leg, k ? .07 : .11, at('hips')[2] + (k ? .36 : .27) * leg]
+      const T = p.sit ? [at('hips')[0] - side * .13 * leg, k ? .055 : .11, at('hips')[2] + (k ? .36 : .27) * leg]
         : add(at(`foot_${s}`), mulS(p.feet?.[k] ?? Z, leg));
       const to = sub(T, H), d = Math.min(Math.hypot(...to), leg * .9999), u = norm(to);
       const ca = Math.max(-1, Math.min(1, (thighLen**2 + d*d - shinLen**2) / (2 * thighLen * d)));
@@ -92,7 +92,8 @@ for (const file of readdirSync(dir).filter(f => f.endsWith('.glb'))) {
       const K = add(H, mulS(add(mulS(u, ca), mulS(pole, Math.sqrt(1 - ca*ca))), thighLen));
       delta[`thigh_${s}`] = arc(dirOf(`thigh_${s}`, `calf_${s}`), sub(K, H));
       delta[`calf_${s}`] = arc(dirOf(`calf_${s}`, `foot_${s}`), sub(T, K));
-      delta[`foot_${s}`] = p.sit ? axis([0,1,0], -side * 75) : I;
+      // Seated: roll each foot onto its outer edge, sole toward the body, then turn it inward.
+      delta[`foot_${s}`] = p.sit ? qm(axis([0,1,0], -side * 75), axis([0,0,1], -side * 100)) : I;
       const turn = qm(axis([0,1,0], p.yaw), I);
       delta[`upperarm_${s}`] = qm(turn, arc(dirOf(`upperarm_${s}`, `forearm_${s}`), p['u' + S]));
       delta[`forearm_${s}`] = qm(turn, arc(dirOf(`forearm_${s}`, `hand_${s}`), p['f' + S]));
