@@ -7,8 +7,8 @@
 <style>
   html,body{margin:0;height:100%;background:#14201f;color:#eee8da;font-family:system-ui,sans-serif}
   body{display:flex;flex-direction:column}
-  #clips{grid-template-columns:repeat(5,1fr)}#clips button{padding:10px 0;font-size:13px}
-  #tools{grid-template-columns:1fr}#face{height:32vh;overflow:auto;padding:0 8px}#face label{display:grid;grid-template-columns:8.5em 1fr;font-size:13px;padding:6px 0}
+  #clips{grid-template-columns:repeat(3,1fr)}#clips button{padding:8px 0;font-size:13px}
+  #tools{grid-template-columns:1fr 1fr}#face{height:32vh;overflow:auto;padding:0 8px}#face label{display:grid;grid-template-columns:8.5em 1fr;font-size:13px;padding:6px 0}
   #view{flex:1;min-height:0;touch-action:none}
   nav{display:grid;grid-template-columns:1fr 1fr;gap:6px;padding:8px}
   button{padding:12px;border:1px solid #6f9c8c;background:none;color:inherit;border-radius:6px}
@@ -24,7 +24,7 @@
 <p id="status">Loading…</p>
 <div id="view"></div>
 <div id="face" hidden><button id="reset">Reset face</button><div id="sliders"></div></div>
-<nav id="tools"><button id="faceButton">Face sliders</button></nav>
+<nav id="tools"><button id="faceButton">Face sliders</button><button id="outfit">Xianxia outfit</button></nav>
 <nav id="clips"></nav>
 <nav id="models"></nav>
 <script type="module">
@@ -61,7 +61,7 @@ function play() {
   status.textContent = label + (clip ? ': ' + current : ': no ' + current + ' clip');
   document.querySelectorAll('#clips button').forEach(b => b.setAttribute('aria-pressed', b.textContent === current));
 }
-for (const name of ['Idle', 'Walk', 'Attack', 'Skill', 'Victory']) {
+for (const name of ['Idle', 'Walk', 'Attack', 'Skill', 'Victory', 'Meditate']) {
   const b = document.createElement('button');
   b.textContent = name;
   b.onclick = () => { current = name; play(); };
@@ -97,12 +97,18 @@ document.querySelector('#faceButton').onclick = () => {
   camera.position.set(0, y, panel.hidden ? 4 : 0.75);
 };
 
+let folder = '';
+document.querySelector('#outfit').onclick = e => {
+  folder = folder ? '' : 'xianxia/';
+  e.target.setAttribute('aria-pressed', !!folder);
+  document.querySelector('#models button[aria-pressed=true]').click();
+};
 function show(name, button) {
   const mine = ++request;
   label = name;
   document.querySelectorAll('#models button').forEach(b => b.setAttribute('aria-pressed', b === button));
   status.textContent = 'Loading ' + name + '…';
-  new GLTFLoader().load(`models/${name}.glb?v=${Date.now()}`, gltf => {
+  new GLTFLoader().load(`models/${folder}${name}.glb?v=${Date.now()}`, gltf => {
     if (mine !== request) return;
     if (model) scene.remove(model);
     model = gltf.scene;
