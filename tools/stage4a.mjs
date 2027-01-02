@@ -37,6 +37,13 @@ for (const file of readdirSync(dir).filter(f => f.endsWith('.glb'))) {
   const body = g.meshes[0].primitives[0], A = body.attributes;
   const pos = read(A.POSITION), nor = read(A.NORMAL), uv = read(A.TEXCOORD_0), jnt = read(A.JOINTS_0), wgt = read(A.WEIGHTS_0);
   const idx = body.indices === undefined ? pos.map((_, i) => i).slice(0, pos.length - pos.length % 3) : read(body.indices).map(r => r[0]);
+  const bodyCorners = idx.length, under = g.meshes.find(m => m.name === 'base_layer')?.primitives[0];
+  if (under) {
+    const B = under.attributes, offset = pos.length;
+    for (const [list, key] of [[pos, 'POSITION'], [nor, 'NORMAL'], [uv, 'TEXCOORD_0'], [jnt, 'JOINTS_0'], [wgt, 'WEIGHTS_0']])
+      for (const row of read(B[key])) list.push(row);
+    for (const r of read(under.indices)) idx.push(r[0] + offset);
+  }
   const names = g.skins[0].joints.map(j => g.nodes[j].name), J = n => names.indexOf(n);
   const bind = read(g.skins[0].inverseBindMatrices);
   const at = n => { const m = bind[J(n)], t = [m[12], m[13], m[14]]; return [0,1,2].map(c => -(m[c*4]*t[0] + m[c*4+1]*t[1] + m[c*4+2]*t[2])); };
@@ -77,8 +84,8 @@ for (const file of readdirSync(dir).filter(f => f.endsWith('.glb'))) {
   const arms = /^(forearm|hand|thumb|index|middle|ring|pinky)/;
   const limb = /arm|hand|thumb|index|middle|ring|pinky/;
   // Tunic with upper sleeves, and boots.
-  shell('mat_robe_primary', i => pos[i][1] > up(0) && pos[i][1] < up(1.04) && share(i, /^head/) < .2 && share(i, /^neck/) < .55 && share(i, arms) < .4, .012,
-    tri => tri.every(i => pos[i][1] > up(.08) && pos[i][1] < up(.72) && share(i, /arm|hand|shoulder/) < .05), i => female && pos[i][1] > up(.4) && pos[i][1] < up(.8) && pos[i][2] > 0 ? .014 : 0);
+  shell('mat_robe_primary', i => (pos[i][1] > up(0) || share(i, /^(upperarm|forearm)/) > .5) && pos[i][1] < up(1.04) && share(i, /^head/) < .2 && share(i, /^neck/) < .55 && share(i, /^(hand|thumb|index|middle|ring|pinky)/) < .2, .012,
+    tri => tri.every(i => pos[i][1] > up(.08) && pos[i][1] < up(.72) && share(i, /arm|hand|shoulder/) < .05), i => female && pos[i][1] > up(.4) && pos[i][1] < up(.8) && pos[i][2] > 0 ? .004 : 0);
   shell('mat_boots', i => pos[i][1] < knee[1] * .62, .008, tri => tri.every(i => pos[i][1] < knee[1] * .55));
 
   // Waist size measured from the body, then the skirt and sash are built around it.
@@ -86,12 +93,23 @@ for (const file of readdirSync(dir).filter(f => f.endsWith('.glb'))) {
   const mid = [0, 2].map(c => (Math.max(...band.map(p => p[c])) + Math.min(...band.map(p => p[c]))) / 2);
   const rx = Math.max(.11, ...band.map(p => Math.abs(p[0] - mid[0]))) + .02, rz = Math.max(.09, ...band.map(p => Math.abs(p[2] - mid[1]))) + .02;
   const ring = (a, y, sx, sz) => [mid[0] + Math.sin(a) * sx, y, mid[1] + Math.cos(a) * sz];
+  const clear = (a, y, sx, sz) => {
+    const dx = Math.sin(a), dz = Math.cos(a), own = 1 / Math.hypot(dx / sx, dz / sz);
+    let need = own;
+    for (let i = 0; i < pos.length; i++) {
+      if (Math.abs(pos[i][1] - y) > .035 || share(i, limb) > .1) continue;
+      const x = pos[i][0] - mid[0], z = pos[i][2] - mid[1], along = x * dx + z * dz;
+      if (along > 0 && Math.abs(x * dz - z * dx) < .05) need = Math.max(need, along + .03);
+    }
+    return need / own;
+  };
   const skirt = (name, hem, flare, open, extra) => loft(name, 10, 40, (v, u) => {
     const a = open + u * (2 * Math.PI - 2 * open), y = waist + (hem - waist) * v, fold = 1 + .05 * v * Math.sin(a * 11);
     const leg = Math.min(.85, v * 1.25), left = Math.max(0, Math.min(1, .5 + Math.sin(a) * .9)), low = Math.max(0, (waist - y - (waist - knee[1])) / .2);
     const w = [[J('hips'), 1 - leg]];
     for (const [s, k] of [['l', left], ['r', 1 - left]]) w.push([J(`thigh_${s}`), leg * k * (1 - Math.min(1, low))], [J(`calf_${s}`), leg * k * Math.min(1, low)]);
-    return { p: ring(a, y, (rx + extra + flare * v) * fold, (rz + extra + flare * v * .8) * fold), w };
+    const sx = (rx + extra + flare * v) * fold, sz = (rz + extra + flare * v * .8) * fold, k = clear(a, y, sx, sz);
+    return { p: ring(a, y, sx * k, sz * k), w };
   }, false);
   skirt('mat_robe_primary', knee[1] * (female ? .25 : .45), female ? .2 : .13, .12, 0);
   const hem = knee[1] * (female ? .25 : .45), rim = (female ? .2 : .13) + .004;
@@ -122,7 +140,7 @@ for (const file of readdirSync(dir).filter(f => f.endsWith('.glb'))) {
   // Hair: fitted volume on the scalp, topknot, gold band, pin, flowing tail and side locks.
   const headV = pos.map((p, i) => i).filter(i => share(i, /^head/) > .6), top = Math.max(...headV.map(i => pos[i][1]));
   const zs = headV.filter(i => pos[i][1] > top - .1).map(i => pos[i][2]), cz = (Math.max(...zs) + Math.min(...zs)) / 2, depth = (Math.max(...zs) - Math.min(...zs)) / 2;
-  shell('mat_hair', i => share(i, /^head/) > .5 && pos[i][1] > top - (pos[i][2] > cz + depth * .45 ? .052 : pos[i][2] > cz - .015 ? .1 : .175), .006,
+  shell('mat_hair', i => share(i, /^head/) > .5 && pos[i][1] > top - (pos[i][2] > cz + depth * .45 ? .062 : pos[i][2] > cz - .015 ? .115 : .175), .006,
     null, i => .012 * Math.max(0, (pos[i][1] - (top - .08)) / .08));
   const head = [[J('head'), 1]], knot = [0, top + .035, cz - .025];
   loft('mat_hair', 10, 20, (v, u) => { const a = v * Math.PI, b = u * 2 * Math.PI, k = 1 + .08 * Math.sin(b * 7);
@@ -169,7 +187,7 @@ for (const file of readdirSync(dir).filter(f => f.endsWith('.glb'))) {
       JOINTS_0: put(weights.map(w => w.J), 'VEC4', 5121), WEIGHTS_0: put(weights.map(w => w.W), 'VEC4', 5126) } });
   }
   // Skin fully hidden by the tunic and boots is dropped.
-  body.indices = put(idx.filter((_, i) => !covered.has(i - i % 3)).map(i => [i]), 'SCALAR', 5123);
+  body.indices = put(idx.slice(0, bodyCorners).filter((_, i) => !covered.has(i - i % 3)).map(i => [i]), 'SCALAR', 5123);
   g.meshes.push({ name: 'xianxia', primitives });
   g.scenes[g.scene ?? 0].nodes.push(g.nodes.push({ name: 'xianxia', mesh: g.meshes.length - 1, skin: 0 }) - 1);
 
