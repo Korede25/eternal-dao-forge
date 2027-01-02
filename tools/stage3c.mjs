@@ -44,8 +44,11 @@ const walk = t => { const p = t / WALK.T, s = Math.cos(2 * Math.PI * p);
     const u = (ph - WALK.stance) / (1 - WALK.stance);
     return [0, WALK.lift * Math.sin(Math.PI * u), WALK.stride * (smooth(u) - .5)]; });
   return pose; };
-const CLIPS = { Idle: [3, idle], Walk: [WALK.T, walk], Attack: [1.2, t => keyed(KEYS.Attack, t)],
-  Skill: [2, t => keyed(KEYS.Skill, t)], Victory: [2, t => keyed(KEYS.Victory, t)] };
+// Seated cross-legged meditation. No root motion: only the hips move down.
+const meditate = t => { const c = 1 - Math.cos(2 * Math.PI * t / 4);
+  return P({ sit: true, lean: 3 - 1.5 * c, head: 6, uR: [-.3,-1,.12], fR: [.5,-.45,.74], uL: [.3,-1,.12], fL: [-.5,-.45,.74], cR: .35, cL: .35 }); };
+const CLIPS = { Idle: [3, idle], Attack: [1.2, t => keyed(KEYS.Attack, t)],
+  Skill: [2, t => keyed(KEYS.Skill, t)], Walk: [WALK.T, walk], Victory: [2, t => keyed(KEYS.Victory, t)], Meditate: [4, meditate] };
 
 for (const file of readdirSync(dir).filter(f => f.endsWith('.glb'))) {
   const buf = readFileSync(`${dir}/${file}`), len = buf.readUInt32LE(12);
@@ -72,21 +75,24 @@ for (const file of readdirSync(dir).filter(f => f.endsWith('.glb'))) {
 
   function solve(p) {
     const delta = {};
-    const hips = add(at('hips'), mulS([p.x, -p.d, p.z], leg));
+    const hips = add(at('hips'), mulS([p.x, p.sit ? -(at('thigh_l')[1] - .14) / leg : -p.d, p.z], leg));
     delta.hips = I;
     delta.spine = axis([1,0,0], p.lean * .5);
     delta.chest = qm(axis([0,1,0], p.yaw), axis([1,0,0], p.lean));
     delta.head = qm(axis([0,1,0], p.yaw * .2), axis([1,0,0], p.head));
     for (const [s, S, k] of [['l', 'L', 0], ['r', 'R', 1]]) {
       const H = add(hips, sub(at(`thigh_${s}`), at('hips')));
-      const T = add(at(`foot_${s}`), mulS(p.feet?.[k] ?? Z, leg));
+      const side = k ? -1 : 1;
+      const T = p.sit ? [at('hips')[0] - side * .13 * leg, k ? .07 : .11, at('hips')[2] + (k ? .36 : .27) * leg]
+        : add(at(`foot_${s}`), mulS(p.feet?.[k] ?? Z, leg));
       const to = sub(T, H), d = Math.min(Math.hypot(...to), leg * .9999), u = norm(to);
       const ca = Math.max(-1, Math.min(1, (thighLen**2 + d*d - shinLen**2) / (2 * thighLen * d)));
-      const pole = norm(sub([0,0,1], mulS(u, u[2])));
+      const aim = p.sit ? norm([side, .05, .25]) : [0,0,1];
+      const pole = norm(sub(aim, mulS(u, dot(u, aim))));
       const K = add(H, mulS(add(mulS(u, ca), mulS(pole, Math.sqrt(1 - ca*ca))), thighLen));
       delta[`thigh_${s}`] = arc(dirOf(`thigh_${s}`, `calf_${s}`), sub(K, H));
       delta[`calf_${s}`] = arc(dirOf(`calf_${s}`, `foot_${s}`), sub(T, K));
-      delta[`foot_${s}`] = I;
+      delta[`foot_${s}`] = p.sit ? axis([0,1,0], -side * 75) : I;
       const turn = qm(axis([0,1,0], p.yaw), I);
       delta[`upperarm_${s}`] = qm(turn, arc(dirOf(`upperarm_${s}`, `forearm_${s}`), p['u' + S]));
       delta[`forearm_${s}`] = qm(turn, arc(dirOf(`forearm_${s}`, `hand_${s}`), p['f' + S]));
@@ -127,7 +133,7 @@ for (const file of readdirSync(dir).filter(f => f.endsWith('.glb'))) {
   g.animations = Object.entries(CLIPS).map(([name, [seconds, poseAt]]) => {
     const n = Math.round(seconds * FPS), times = Array.from({ length: n + 1 }, (_, i) => [seconds * i / n]);
     const frames = times.map(([t]) => solve(poseAt(t)));
-    if (name === 'Idle' || name === 'Walk') frames[n] = frames[0];
+    if (name === 'Idle' || name === 'Walk' || name === 'Meditate') frames[n] = frames[0];
     const input = push('SCALAR', times), samplers = [], channels = [];
     const channel = (node, path, rows) => channels.push({ target: { node, path },
       sampler: samplers.push({ input, output: push(path === 'rotation' ? 'VEC4' : 'VEC3', rows), interpolation: 'LINEAR' }) - 1 });
@@ -140,7 +146,7 @@ for (const file of readdirSync(dir).filter(f => f.endsWith('.glb'))) {
     if (name === 'Walk') clip.extras = { inPlace: true, groundSpeedMetresPerSecond: +(WALK.stride * leg / (WALK.stance * WALK.T)).toFixed(3) };
     return clip;
   });
-  console.log(`${file}: 5 clips; move the character at ${g.animations[1].extras.groundSpeedMetresPerSecond} m/s during Walk`);
+  console.log(`${file}: 6 clips; move the character at ${g.animations.find(a => a.name === 'Walk').extras.groundSpeedMetresPerSecond} m/s during Walk`);
 
   bin = Buffer.concat(chunks);
   g.buffers[0].byteLength = bin.length;
